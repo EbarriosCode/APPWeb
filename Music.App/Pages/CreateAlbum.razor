@@ -1,0 +1,179 @@
+﻿@page "/albums/create"
+@using Music.App.Interfaces
+@inject IAlbumService AlbumService
+@inject NavigationManager Nav
+
+<PageTitle>Nuevo álbum — MusicVault</PageTitle>
+
+<Toast @ref="toast" />
+
+<div class="page-header">
+    <div>
+        <a href="/albums" class="back-link">← Álbumes</a>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0 rounded-4">
+    <div class="card-body p-4">
+        <div class="mb-4">
+            <h3 class="fw-bold mb-1">
+                Crear Álbum
+            </h3>
+            <p class="text-muted mb-0">
+                Completa la información para registrar un nuevo álbum
+            </p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(errorMsg))
+        {
+            <div class="alert alert-danger rounded-3">
+                @errorMsg
+            </div>
+        }
+
+        <EditForm Model="model"
+                  OnValidSubmit="HandleCreate">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="alert alert-warning rounded-3 mb-4" />
+
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">
+                        Nombre del álbum
+                    </label>
+                    <InputText class="form-control form-control-lg"
+                               @bind-Value="model.Name"
+                               placeholder="Ej. Romances" />
+                    <ValidationMessage For="@(() => model.Name)"
+                                       class="text-danger small" />
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">
+                        Artista
+                    </label>
+                    <InputText class="form-control form-control-lg"
+                               @bind-Value="model.Artist"
+                               placeholder="Ej. Luis Miguel" />
+                    <ValidationMessage For="@(() => model.Artist)"
+                                       class="text-danger small" />
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">
+                        Género
+                    </label>
+                    <InputSelect class="form-select form-select-lg"
+                                 @bind-Value="model.GenreId">
+                        @foreach (var g in Genres)
+                        {
+                            <option value="@g.Id">
+                                @g.Name
+                            </option>
+                        }
+                    </InputSelect>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label fw-semibold">
+                        Año
+                    </label>
+                    <InputNumber class="form-control form-control-lg"
+                                 @bind-Value="model.Year"
+                                 min="1900"
+                                 max="@DateTime.Now.Year"
+                                 placeholder="Ej. 1997" />
+                    <ValidationMessage For="@(() => model.Year)"
+                                       class="text-danger small" />
+                </div>
+            </div>
+
+            <!-- Preview -->
+            @if (!string.IsNullOrWhiteSpace(model.Name))
+            {
+                <div class="mt-5">
+                    <h5 class="fw-bold mb-3">
+                        Vista previa
+                    </h5>
+                    <div class="card bg-light border-0 rounded-4">
+                        <div class="card-body">
+                            <h5 class="fw-bold mb-1">
+                                @model.Name
+                            </h5>
+                            <p class="text-muted mb-2">
+                                @(string.IsNullOrWhiteSpace(model.Artist)
+                                    ? "—"
+                                    : model.Artist)
+                            </p>
+                            <span class="badge bg-dark-subtle text-dark me-2">
+                                @(Genres.FirstOrDefault(g => g.Id == model.GenreId)?.Name)
+                            </span>
+                            <span class="badge bg-secondary">
+                                @model.Year
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <!-- Actions -->
+            <div class="d-flex justify-content-end gap-3 mt-5">
+                <a href="/albums"
+                       class="btn btn-light px-4">
+                    Cancelar
+                </a>
+                <button type="submit"
+                        class="btn btn-primary px-4"
+                        disabled="@loading">
+
+                    @if (loading)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2"></span>
+                        <span>Guardando...</span>
+                    }
+                    else
+                    {
+                        <span>Guardar álbum</span>
+                    }
+                </button>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private CreateAlbumRequest model = new();
+    private Toast? toast;
+    private bool loading;
+    private string errorMsg = "";
+    private static readonly List<GenreOption> Genres =
+        [
+            new() { Id = 1,  Name = "Balada"    },
+            new() { Id = 2,  Name = "Pop"       },
+            new() { Id = 3,  Name = "Rock"      },
+            new() { Id = 4,  Name = "Salsa"     },
+            new() { Id = 5,  Name = "Jazz"      },
+            new() { Id = 6,  Name = "Clásica"   },
+            new() { Id = 7,  Name = "Reggaeton" },
+            new() { Id = 99, Name = "Otro"      },
+        ];
+
+    private async Task HandleCreate()
+    {
+        loading = true;
+        errorMsg = "";
+        StateHasChanged();
+
+        var result = await AlbumService.CreateAsync(model);
+        if (result.Success)
+        {
+            Nav.NavigateTo("/albums");
+        }
+        else
+        {
+            errorMsg = result?.Errors?.Length > 0 ? string.Join(" ", result.Errors) : "Errors";
+            loading = false;
+        }
+    }
+}
+

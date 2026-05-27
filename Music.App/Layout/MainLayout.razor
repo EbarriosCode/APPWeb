@@ -1,0 +1,52 @@
+﻿@inherits LayoutComponentBase
+@inject IAuthService AuthService;
+@inject NavigationManager Nav
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+         <div class="top-row px-4 d-flex justify-content-end align-items-center gap-3">
+            @if (isAuth)
+            {
+                <span>Hola! @userName</span>
+                <button class="btn btn-link p-0"
+                        @onclick="Logout">
+                    Logout
+                </button>           
+            }
+        </div>
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>
+
+@code {
+    private bool isAuth;
+    private string userName = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        isAuth = await this.AuthService.IsAuthenticatedAsync();
+
+        if (isAuth)
+        {
+            var user = await this.AuthService.GetCurrentUserAsync();
+            userName = user?.Username ?? "";
+        }       
+    }
+
+    private async Task Logout()
+    {
+        await AuthService.LogoutAsync();
+        
+        isAuth = false;
+        userName = string.Empty;
+
+        Nav.NavigateTo("/", true);
+    }
+}

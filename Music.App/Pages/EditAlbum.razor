@@ -1,0 +1,221 @@
+﻿@page "/albums/edit/{Id:guid}"
+@inject IAlbumService AlbumService
+@inject IAuthService AuthService
+@inject NavigationManager Nav
+
+<PageTitle>Editar álbum — MusicVault</PageTitle>
+
+<Toast @ref="toast" />
+
+<div class="page-header">
+    <div>
+        <a href="/albums" class="back-link">← Álbumes</a>
+    </div>
+</div>
+
+@if (loadingPage)
+{
+    <div class="loading-state">
+        <div class="vinyl-spin">◎</div>
+        <span>Cargando álbum…</span>
+    </div>
+}
+else if (notFound)
+{
+    <div class="empty-state">
+        <div class="empty-icon">⊘</div>
+        <h3>Álbum no encontrado</h3>
+        <a href="/albums" class="btn btn-primary">Volver a álbumes</a>
+    </div>
+}
+else
+{
+    <div class="card shadow-sm border-0 rounded-4">
+        <div class="card-body p-4">
+            <div class="mb-4">
+                <h3 class="fw-bold mb-1">
+                    Editar Álbum
+                </h3>
+
+                <p class="text-muted mb-0">
+                    Actualiza la información del álbum
+                </p>
+            </div>
+
+            @if (!string.IsNullOrEmpty(errorMsg))
+            {
+                <div class="alert alert-danger rounded-3">
+                    @errorMsg
+                </div>
+            }
+
+            <EditForm Model="model"
+                      OnValidSubmit="HandleUpdate">
+                <DataAnnotationsValidator />
+
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">
+                            Nombre del álbum
+                        </label>
+                        <InputText class="form-control form-control-lg"
+                                   @bind-Value="model.Name"
+                                   placeholder="Ej. Romances" />
+                        <ValidationMessage For="@(() => model.Name)"
+                                           class="text-danger small" />
+
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">
+                            Artista
+                        </label>
+                        <InputText class="form-control form-control-lg"
+                                   @bind-Value="model.Artist"
+                                   placeholder="Ej. Luis Miguel" />
+                        <ValidationMessage For="@(() => model.Artist)"
+                                           class="text-danger small" />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">
+                            Género
+                        </label>
+                        <InputSelect class="form-select form-select-lg"
+                                     @bind-Value="model.GenreId">
+                            @foreach (var g in Genres)
+                            {
+                                <option value="@g.Id">
+                                    @g.Name
+                                </option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">
+                            Año
+                        </label>
+                        <InputNumber class="form-control form-control-lg"
+                                     @bind-Value="model.Year"
+                                     min="1900"
+                                     max="@DateTime.Now.Year" />
+                        <ValidationMessage For="@(() => model.Year)"
+                                           class="text-danger small" />
+
+                    </div>
+                </div>
+
+                <!-- Preview -->
+                <div class="mt-5">
+                    <h5 class="fw-bold mb-3">
+                        Vista previa
+                    </h5>
+                    <div class="card bg-light border-0 rounded-4">
+                        <div class="card-body">
+                            <h5 class="fw-bold mb-1">
+                                @model.Name
+                            </h5>
+                            <p class="text-muted mb-2">
+                                @model.Artist
+                            </p>
+                            <span class="badge bg-dark-subtle text-dark me-2">
+                                @(Genres.FirstOrDefault(g => g.Id == model.GenreId)?.Name)
+                            </span>
+                            <span class="badge bg-secondary">
+                                @model.Year
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-3 mt-5">
+                    <a href="/albums"
+                           class="btn btn-light px-4">
+                        Cancelar
+                    </a>
+                    <button type="submit"
+                            class="btn btn-primary px-4"
+                            disabled="@loading">
+
+                        @if (loading)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                            <span>Guardando...</span>
+                        }
+                        else
+                        {
+                            <span>Guardar cambios</span>
+                        }
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private UpdateAlbumRequest model = new();
+    private Toast? toast;
+    private bool loadingPage = true, loading, notFound;
+    private string errorMsg = "";
+    private static readonly List<GenreOption> Genres =
+        [
+            new() { Id = 1,  Name = "Balada"    },
+            new() { Id = 2,  Name = "Pop"       },
+            new() { Id = 3,  Name = "Rock"      },
+            new() { Id = 4,  Name = "Salsa"     },
+            new() { Id = 5,  Name = "Jazz"      },
+            new() { Id = 6,  Name = "Clásica"   },
+            new() { Id = 7,  Name = "Reggaeton" },
+            new() { Id = 99, Name = "Otro"      },
+        ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await AuthService.IsAuthenticatedAsync())
+        {
+            Nav.NavigateTo("/login");
+            return;
+        }
+
+        var result = await AlbumService.GetByIdAsync(Id);
+        if (!result.Success || result.Data is null)
+        {
+            notFound = true;
+        }
+        else
+        {
+            var album = result.Data;
+            model = new UpdateAlbumRequest
+            {
+                Name = album.Name,
+                Artist = album.Artist,
+                GenreId = album.GenreId,
+                Year = album.Year,
+            };
+        }
+
+        loadingPage = false;
+    }
+
+    private async Task HandleUpdate()
+    {
+        loading = true;
+        errorMsg = "";
+        StateHasChanged();
+
+        var result = await AlbumService.UpdateAsync(Id, model);
+        if (result.Success)
+        {
+            Nav.NavigateTo("/albums");
+        }
+        else
+        {
+            errorMsg = result.Message;
+            loading = false;
+        }
+    }
+}

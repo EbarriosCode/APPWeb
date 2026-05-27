@@ -1,0 +1,175 @@
+﻿@page "/albums"
+@using Music.App.Interfaces
+@inject IAlbumService AlbumService
+@inject IAuthService AuthService
+@inject NavigationManager Nav
+
+<PageTitle>Álbumes — MusicVault</PageTitle>
+
+<Toast @ref="toast" />
+<ConfirmDialog @ref="dialog"
+               Title="Eliminar álbum"
+               Message="@($"¿Seguro que deseas eliminar '{deleteTarget?.Name}'? Esta acción no se puede deshacer.")"
+               ConfirmText="Sí, eliminar" />
+
+<!-- Header -->
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Álbumes</h1>
+        <p class="page-subtitle">@albums.Count álbum(es) en tu biblioteca</p>
+    </div>
+    @if (isAuth)
+    {
+        <a href="/albums/create" class="btn btn-primary">
+            <span>＋</span> Nuevo álbum
+        </a>
+    }
+    <br />
+</div>
+
+
+<!-- Content -->
+@if (loading)
+{
+    <div class="loading-state">
+        <div class="vinyl-spin">◎</div>
+        <span>Cargando álbumes…</span>
+    </div>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Album</th>
+                <th aria-label="Genre">Género</th>
+                <th>Artista</th>
+                <th>Año</th>
+                @if (isAuth)
+                {
+                    <th>Acciones</th>
+                }                
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var album in filtered)
+            {
+                <tr>
+                    <td>@album.Name</td>
+                    <td>@album.Genre</td>
+                    <td>@album.Artist</td>
+                    <td>@album.Year</td>
+                    @if (isAuth)
+                    {
+                        <td>
+                            <a href="/albums/edit/@album.Id" class="btn btn-success btn-sm"
+                                    @onclick="() => EditAlbum(album.Id)">
+                              Editar
+                            </a>
+
+                            <button class="btn btn-danger btn-sm ms-2"
+                                    @onclick="() => ConfirmDelete(album)">
+                               Eliminar
+                            </button>
+                        </td>
+                    }                    
+                </tr>
+            }
+        </tbody>
+    </table>    
+}
+
+@code {
+    private Toast?          toast;
+    private ConfirmDialog?  dialog;
+
+    private List<AlbumDto>  albums   = [];
+    private List<AlbumDto>  filtered = [];
+    private AlbumDto?       deleteTarget;
+
+    private bool   loading = true;
+    private bool   isAuth, isAdmin;
+    private string searchTerm  = "";
+    private string genreFilter = "";
+    private string sortBy      = "recent";
+
+    protected override async Task OnInitializedAsync()
+    {
+        isAuth = await AuthService.IsAuthenticatedAsync();
+        if (isAuth)
+        {
+            var u = await AuthService.GetCurrentUserAsync();
+            isAdmin = u?.Role == "Admin";
+        }
+        await LoadAlbums();
+    }
+
+    private async Task LoadAlbums()
+    {
+        loading = true;
+        var result = await AlbumService.GetAllAsync();
+
+        if (result.Success && result.Data is not null)
+            albums = result.Data;
+
+        Filter();
+        loading = false;
+    }
+
+    private void Filter()
+    {
+        var q = filtered = albums
+            .Where(a =>
+                (string.IsNullOrEmpty(searchTerm) ||
+                 a.Name.Contains(searchTerm,   StringComparison.OrdinalIgnoreCase) ||
+                 a.Artist.Contains(searchTerm, StringComparison.OrdinalIgnoreCase)) &&
+                (string.IsNullOrEmpty(genreFilter) || a.Genre == genreFilter))
+            .ToList();
+
+        filtered = sortBy switch
+        {
+            "name"   => q.OrderBy(a => a.Name).ToList(),
+            "artist" => q.OrderBy(a => a.Artist).ToList(),
+            "year"   => q.OrderByDescending(a => a.Year).ToList(),
+            _        => q.OrderByDescending(a => a.CreatedAt).ToList(),
+        };
+    }
+
+    private async Task ConfirmDelete(AlbumDto album)
+    {
+        deleteTarget = album;
+        StateHasChanged();
+        if (dialog is null) return;
+
+        var confirmed = await dialog.ShowAsync();
+        if (!confirmed) return;
+
+        var result = await AlbumService.DeleteAsync(album.Id);
+        if (result.Success)
+        {
+            toast?.Success($"'{album.Name}' eliminado.");
+            await LoadAlbums();
+        }
+        else
+        {
+            toast?.Error(result.Message);
+        }
+    }
+
+    private void CreateProduct()
+    {
+        Nav.NavigateTo("/Albums/create");
+    }
+
+    private void EditAlbum(Guid id)
+    {
+        Console.WriteLine($"Editar {id}");
+    }
+
+    private async Task DeleteAlbum(Guid id)
+    {
+        Console.WriteLine($"Eliminar {id}");
+
+        // llamar API
+    }
+}

@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/AppWeb/">
+    <Project Path="Music.App/Music.App.csproj" />
+  </Folder>
+</Solution>

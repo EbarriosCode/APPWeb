@@ -1,0 +1,245 @@
+﻿@page "/register"
+
+@inject IAuthService AuthService
+@inject NavigationManager Nav
+
+<PageTitle>Crear cuenta — MusicVault</PageTitle>
+
+<div class="min-vh-100 d-flex align-items-center justify-content-center bg-light py-5">
+    <div class="card shadow-sm border-0 rounded-4"
+         style="width: 100%; max-width: 600px;">
+        <div class="card-body p-5">
+
+            <!-- Header -->
+            <div class="text-center mb-5">
+
+                <div class="bg-primary bg-opacity-10
+                            text-primary
+                            rounded-circle
+                            d-inline-flex
+                            align-items-center
+                            justify-content-center
+                            mb-3"
+                     style="width:80px;height:80px;font-size:34px;">
+                    ♪
+                </div>
+
+                <h2 class="fw-bold mb-2">
+                    Crear cuenta
+                </h2>
+                <p class="text-muted mb-0">
+                    Únete a MusicVault
+                </p>
+            </div>
+
+            <!-- Alerts -->
+            @if (!string.IsNullOrEmpty(errorMsg))
+            {
+                <div class="alert alert-danger rounded-3">
+                    @errorMsg
+                </div>
+            }
+
+            @if (!string.IsNullOrEmpty(successMsg))
+            {
+                <div class="alert alert-success rounded-3">
+                    @successMsg
+                </div>
+            }
+
+            <!-- Form -->
+            <EditForm Model="model"
+                      OnValidSubmit="HandleRegister">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="alert alert-warning rounded-3 mb-4" />
+
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">
+                            Usuario
+                        </label>
+                        <InputText class="form-control form-control-lg"
+                                   @bind-Value="model.Username"
+                                   placeholder="johndoe" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">
+                            Email
+                        </label>
+                        <InputText class="form-control form-control-lg"
+                                   @bind-Value="model.Email"
+                                   placeholder="john@mail.com"
+                                   type="email" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">
+                            Contraseña
+                        </label>
+                        <div class="input-group input-group-lg">
+                            <InputText class="form-control"
+                                       @bind-Value="model.Password"
+                                       placeholder="Mínimo 8 caracteres, 1 mayúscula, 1 número"
+                                       type="@(showPwd ? "text" : "password")" />
+                            <button type="button"
+                                    class="btn btn-outline-secondary"
+                                    @onclick="() => showPwd = !showPwd">
+
+                                @if (showPwd)
+                                {
+                                    <span>Ocultar</span>
+                                }
+                                else
+                                {
+                                    <span>Ver</span>
+                                }
+                            </button>
+                        </div>
+                        <div class="mt-3">
+                            <div class="d-flex gap-2 mb-2">
+
+                                @for (int i = 0; i < 4; i++)
+                                {
+                                    <div class="@GetStrengthBarClass(i)"
+                                         style="height:8px; flex:1; border-radius:999px;">
+                                    </div>
+                                }
+                            </div>
+
+                            @if (GetStrength() > 0)
+                            {
+                                <small class="fw-semibold @GetStrengthTextClass()">
+                                    Seguridad: @GetStrengthLabel()
+                                </small>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">
+                            Confirmar contraseña
+                        </label>
+                        <InputText class="form-control form-control-lg"
+                                   @bind-Value="model.ConfirmPassword"
+                                   placeholder="Repite tu contraseña"
+                                   type="@(showPwd ? "text" : "password")" />
+                    </div>
+                </div>
+
+                <div class="mt-5">
+                    <button type="submit"
+                            class="btn btn-primary btn-lg w-100"
+                            disabled="@loading">
+
+                        @if (loading)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                            <span>Creando cuenta...</span>
+                        }
+                        else
+                        {
+                            <span>Crear cuenta</span>
+                        }
+                    </button>
+                </div>
+            </EditForm>
+
+            <!-- Footer -->
+            <div class="text-center mt-4">
+                <span class="text-muted">
+                    ¿Ya tienes cuenta?
+                </span>
+                <a href="/login"
+                       class="text-decoration-none fw-semibold ms-1">
+                    Inicia sesión
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+
+    private RegisterRequest model = new();
+
+    private bool loading, showPwd;
+
+    private string errorMsg = "", successMsg = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await AuthService.IsAuthenticatedAsync())
+            Nav.NavigateTo("/");
+    }
+
+    private async Task HandleRegister()
+    {
+        loading = true;
+        errorMsg = "";
+        successMsg = "";
+
+        StateHasChanged();
+
+        var result = await AuthService.RegisterAsync(model);
+
+        if (result.Success)
+            Nav.NavigateTo("/", true);
+        else
+            errorMsg = result.Message;
+
+        loading = false;
+    }
+
+    // Password Strength
+
+    private int GetStrength()
+    {
+        if (string.IsNullOrEmpty(model.Password))
+            return 0;
+
+        int s = 0;
+
+        if (model.Password.Length >= 8)
+            s++;
+
+        if (model.Password.Any(char.IsUpper))
+            s++;
+
+        if (model.Password.Any(char.IsDigit))
+            s++;
+
+        if (model.Password.Any(ch => !char.IsLetterOrDigit(ch)))
+            s++;
+
+        return s;
+    }
+
+    private string GetStrengthLabel() => GetStrength() switch
+    {
+        1 => "Débil",
+        2 => "Regular",
+        3 => "Buena",
+        4 => "Fuerte",
+        _ => ""
+    };
+
+    private string GetStrengthBarClass(int index)
+    {
+        if (GetStrength() <= index)
+            return "bg-light";
+
+        return GetStrength() switch
+        {
+            1 => "bg-danger",
+            2 => "bg-warning",
+            3 => "bg-info",
+            _ => "bg-success"
+        };
+    }
+
+    private string GetStrengthTextClass() => GetStrength() switch
+    {
+        1 => "text-danger",
+        2 => "text-warning",
+        3 => "text-info",
+        _ => "text-success"
+    };
+}

@@ -1,0 +1,138 @@
+﻿@page "/login"
+@inject IAuthService AuthService
+@inject NavigationManager Nav
+
+<PageTitle>Iniciar sesión — MusicVault</PageTitle>
+
+<div class="min-vh-100 d-flex align-items-center justify-content-center bg-light">
+
+    <div class="card shadow-sm border-0 rounded-4"
+         style="width: 100%; max-width: 450px;">
+        <div class="card-body p-5">
+
+            <div class="text-center mb-5">
+                <div class="bg-primary bg-opacity-10
+                            text-primary
+                            rounded-circle
+                            d-inline-flex
+                            align-items-center
+                            justify-content-center
+                            mb-3"
+                     style="width:80px;height:80px;font-size:34px;">
+                    ♪
+                </div>
+
+                <h2 class="fw-bold mb-2">
+                    Bienvenido
+                </h2>
+
+                <p class="text-muted mb-0">
+                    Inicia sesión en MusicVault
+                </p>
+            </div>
+
+            <!-- Error -->
+            @if (!string.IsNullOrEmpty(errorMsg))
+            {
+                <div class="alert alert-danger rounded-3">
+                    @errorMsg
+                </div>
+            }
+
+            <!-- Form -->
+            <EditForm Model="model"
+                      OnValidSubmit="HandleLogin">
+                <DataAnnotationsValidator />
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">
+                        Correo electrónico
+                    </label>
+                    <InputText class="form-control form-control-lg"
+                               @bind-Value="model.Email"
+                               placeholder="tucorreo@email.com"
+                               type="email" />
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">
+                        Contraseña
+                    </label>
+                    <div class="input-group input-group-lg">
+                        <InputText class="form-control"
+                                   @bind-Value="model.Password"
+                                   placeholder="••••••••"
+                                   type="@(showPassword ? "text" : "password")" />
+                        <button type="button"
+                                class="btn btn-outline-secondary"
+                                @onclick="() => showPassword = !showPassword">
+                            @if (showPassword)
+                            {
+                                <span>Ocultar</span>
+                            }
+                            else
+                            {
+                                <span>Ver</span>
+                            }
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Submit -->
+                <button type="submit"
+                        class="btn btn-primary btn-lg w-100"
+                        disabled="@loading">
+
+                    @if (loading)
+                    {
+                        <span class="spinner-border spinner-border-sm me-2"></span>
+                        <span>Ingresando...</span>
+                    }
+                    else
+                    {
+                        <span>Iniciar sesión</span>
+                    }
+                </button>
+            </EditForm>
+
+            <!-- Footer -->
+            <div class="text-center mt-4">
+                <span class="text-muted">
+                    ¿Sin cuenta?
+                </span>
+                <a href="/register"
+                       class="text-decoration-none fw-semibold ms-1">
+                    Regístrate aquí
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private LoginRequest model = new();
+    private bool loading, showPassword;
+    private string errorMsg = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (await AuthService.IsAuthenticatedAsync())
+            Nav.NavigateTo("/");
+    }
+
+    private async Task HandleLogin()
+    {
+        loading = true;
+        errorMsg = "";
+        StateHasChanged();
+
+        var result = await AuthService.LoginAsync(model);
+
+        if (result.Success)
+            Nav.NavigateTo("/");
+        else
+            errorMsg = result?.Errors?.Length > 0 ? string.Join(" ", result.Errors) : $"Errors: {result?.Message}";
+
+        loading = false;
+    }
+}
